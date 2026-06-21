@@ -1,18 +1,8 @@
 import { openSync, readSync, writeFileSync, closeSync } from "node:fs";
-import { JsonObject } from "../mcp/types.js";
-import { RiskResult } from "../risk/score-tool.js";
 import { prettyJson } from "../utils/json.js";
+import { ApprovalDecision, ApprovalRequest } from "./approval-request.js";
 
-export type ApprovalDecision = "allow" | "deny";
-
-export function promptForApproval(input: {
-  server: string;
-  tool: string;
-  args: JsonObject;
-  risk: RiskResult;
-  policyReason: string;
-  fullRequest: unknown;
-}): ApprovalDecision {
+export function promptForApproval(input: ApprovalRequest): ApprovalDecision {
   const tty = openSync("/dev/tty", "r+");
   try {
     writeFileSync(tty, [

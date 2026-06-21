@@ -2,11 +2,11 @@ import { clientDisplayName, findExistingConfigPath, SupportedClient, supportedCl
 
 export async function unwrapCommand(args: string[]): Promise<void> {
   const target = args[0] as SupportedClient | undefined;
-  if (!target || !supportedClients().includes(target)) throw new Error("Usage: agentwall unwrap claude|cursor|cline");
+  if (!target || !supportedClients().includes(target)) throw new Error("Usage: agentwall unwrap claude|cursor|cline|custom --config path/to/mcp.json");
 
-  const configPath = await findExistingConfigPath(target);
+  const configPath = readFlag(args, "--config") ?? (await findExistingConfigPath(target));
   if (!configPath) {
-    throw new Error(`${clientDisplayName(target)} config not found. Set ${target.toUpperCase()}_CONFIG_PATH=/path/to/config.json to use a custom path.`);
+    throw new Error(`${clientDisplayName(target)} config not found. Set ${target.toUpperCase()}_CONFIG_PATH=/path/to/config.json or pass --config /path/to/config.json.`);
   }
 
   const result = await unwrapClientConfig(target, configPath);
@@ -16,4 +16,9 @@ export async function unwrapCommand(args: string[]): Promise<void> {
     console.log("\nServers restored:");
     for (const name of result.wrapped) console.log(`[ok] ${name}`);
   }
+}
+
+function readFlag(args: string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  return index >= 0 ? args[index + 1] : undefined;
 }

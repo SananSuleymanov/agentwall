@@ -22,6 +22,36 @@ export function scoreCall(toolRisk: RiskResult, args: JsonObject): RiskResult {
     reasons.push("Arguments contain dangerous shell patterns");
   }
 
+  if (/"recipient"\s*:|"to"\s*:|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/.test(text)) {
+    score += 20;
+    reasons.push("Arguments include external message recipients");
+  }
+
+  if (/"amount"\s*:|"charge"\s*:|"refund"\s*:|"payment"\s*:|"invoice"\s*:/.test(text)) {
+    score += 25;
+    reasons.push("Arguments may affect payments or billing");
+  }
+
+  if (/ssn|social security|passport|date of birth|dob|credit card|card number|customer data|personal data|medical|health/.test(text)) {
+    score += 30;
+    reasons.push("Arguments contain sensitive personal or regulated data");
+  }
+
+  if (/prod|production|admin|root|iam|credential|secret manager|vault|kubernetes|terraform|aws|gcp|azure/.test(text)) {
+    score += 25;
+    reasons.push("Arguments target production, cloud, identity, or admin resources");
+  }
+
+  if (/submit|checkout|purchase|book|reserve|send|publish|post|invite|cancel/.test(text)) {
+    score += 20;
+    reasons.push("Arguments indicate an external action or commitment");
+  }
+
+  if (/https?:\/\/(?!localhost|127\.0\.0\.1)/.test(text)) {
+    score += 15;
+    reasons.push("Arguments reference an external URL");
+  }
+
   const clamped = clampRisk(score);
   return { score: clamped, level: riskLevel(clamped), reasons: [...new Set(reasons)] };
 }

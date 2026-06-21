@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { dirname, join } from "node:path";
 import { homedir, platform } from "node:os";
 
-export type SupportedClient = "claude" | "cursor" | "cline";
+export type SupportedClient = "claude" | "cursor" | "cline" | "custom";
 
 export interface McpServerConfig {
   command: string;
@@ -27,12 +27,13 @@ export interface WrapResult {
 }
 
 export function supportedClients(): SupportedClient[] {
-  return ["claude", "cursor", "cline"];
+  return ["claude", "cursor", "cline", "custom"];
 }
 
 export function clientDisplayName(client: SupportedClient): string {
   if (client === "claude") return "Claude Desktop";
   if (client === "cursor") return "Cursor";
+  if (client === "custom") return "Custom MCP client";
   return "Cline";
 }
 
@@ -47,7 +48,8 @@ export function clientConfigPath(client: SupportedClient): string {
 export function clientConfigCandidates(client: SupportedClient): string[] {
   if (client === "claude") return claudeCandidates();
   if (client === "cursor") return cursorCandidates();
-  return clineCandidates();
+  if (client === "cline") return clineCandidates();
+  return [];
 }
 
 export function backupPath(configPath: string): string {

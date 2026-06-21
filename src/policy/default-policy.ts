@@ -36,6 +36,46 @@ servers:
         default: deny
       run_command:
         default: ask
+
+  browser:
+    tools:
+      screenshot:
+        default: allow
+      navigate:
+        default: ask
+      click:
+        default: ask
+      submit_form:
+        default: ask
+
+  email:
+    tools:
+      search_email:
+        default: ask
+      read_email:
+        default: ask
+      send_email:
+        default: ask
+      delete_email:
+        default: deny
+
+  payments:
+    tools:
+      list_customers:
+        default: ask
+      create_charge:
+        default: deny
+      refund_payment:
+        default: ask
+
+  cloud:
+    tools:
+      list_resources:
+        default: ask
+      update_resource:
+        default: ask
+      delete_resource:
+        default: deny
 `;
 
 export const PARANOID_POLICY = `version: 1

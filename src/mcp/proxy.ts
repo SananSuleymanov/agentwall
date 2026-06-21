@@ -7,9 +7,10 @@ import { analyzeTools } from "../scanner/analyze-tools.js";
 import { loadPolicy } from "../policy/load-policy.js";
 import { evaluatePolicy } from "../policy/evaluate-policy.js";
 import { scoreCall } from "../risk/score-call.js";
-import { promptForApproval } from "../approval/prompt.js";
 import { logEvent } from "../audit/event-log.js";
 import { RiskResult } from "../risk/score-tool.js";
+import { requestApproval } from "../approval/approve.js";
+import { loadSettings } from "../settings/settings.js";
 
 export interface ProxyOptions {
   serverName?: string;
@@ -65,13 +66,10 @@ export async function runProxy(command: string[], options: ProxyOptions = {}): P
       const baseRisk = toolRisks.get(tool) ?? { score: 50, level: "HIGH" as const, reasons: ["Tool was called before AgentWall observed tools/list"] };
       const risk = scoreCall(baseRisk, callArgs);
       const decision = evaluatePolicy(policy, server, tool, callArgs);
-      let action = applySeamlessDefault(decision.action, decision.rule, risk);
+      const settings = await loadSettings();
+      let action = applySettings(decision.action, decision.rule, risk, settings.enabled, settings.mode);
       if (action === "ask") {
-        try {
-          action = promptForApproval({ server, tool, args: callArgs, risk, policyReason: decision.reason, fullRequest: request }) === "allow" ? "allow" : "deny";
-        } catch {
-          action = "deny";
-        }
+        action = await requestApproval({ server, tool, args: callArgs, risk, policyReason: decision.reason, fullRequest: request }, settings.approval, settings.approvalTimeoutMs);
       }
       await logEvent({ server, tool, arguments: callArgs, risk, decision: action, policyRule: decision.rule }).catch((error: unknown) => {
         process.stderr.write(`AgentWall could not write audit log: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -97,6 +95,12 @@ export async function runProxy(command: string[], options: ProxyOptions = {}): P
       child.kill();
     }, 1000);
   });
+}
+
+function applySettings(action: string, rule: string | undefined, risk: RiskResult, enabled: boolean, mode: string): "allow" | "deny" | "ask" {
+  if (!enabled || mode === "allow") return "allow";
+  if (mode === "lockdown" && !(rule !== "default" && action === "allow")) return "deny";
+  return applySeamlessDefault(action, rule, risk);
 }
 
 function applySeamlessDefault(action: string, rule: string | undefined, risk: RiskResult): "allow" | "deny" | "ask" {

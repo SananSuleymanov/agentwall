@@ -5,9 +5,9 @@
 <h1 align="center">AgentWall MCP</h1>
 
 <p align="center">
-  Local security gateway for MCP servers.
+  Local firewall for AI agents using MCP tools.
   <br />
-  Inspect, risk-score, approve, block, and audit the tools your AI agents use.
+  Inspect, risk-score, approve, block, and audit the actions your AI agents take.
   <br />
   <strong>Little Snitch / Burp Suite for MCP.</strong>
 </p>
@@ -22,25 +22,26 @@
 </p>
 
 ```txt
-Claude / Cursor / Cline
+AI Agent / MCP Client
+Claude, Cursor, Cline, Copilot-style agents, OpenClaw-style tools, custom agents
         |
         v
 AgentWall MCP Gateway
         |
         v
-Real MCP Server
-filesystem, GitHub, databases, browsers, internal tools
+MCP Servers
+files, email, browser, GitHub, databases, payments, SaaS, cloud, internal APIs
 ```
 
-AgentWall sits between your AI app and MCP servers. Safe calls pass through quietly. Risky calls are blocked or sent for approval. Everything is logged locally.
+AgentWall sits between your AI agent and MCP servers. Safe actions pass through quietly. Risky actions are blocked or sent for approval. Everything is logged locally.
 
 ## Why
 
-MCP servers can expose powerful capabilities: local files, terminals, browsers, databases, GitHub, Slack, Jira, and internal APIs. Most AI apps show a friendly tool name, but developers need to know:
+MCP servers can expose powerful capabilities: local files, terminals, browsers, email, calendars, databases, GitHub, Slack, Jira, payments, CRM records, cloud infrastructure, and internal APIs. Most AI apps show a friendly tool name, but users and teams need to know:
 
 - What tools does this MCP server expose?
 - Are any tools dangerous, overpowered, or suspicious?
-- What exactly is the agent trying to call?
+- What exactly is the agent trying to do?
 - Should this call be allowed, denied, approved, or logged?
 
 AgentWall MCP reduces risk by adding visibility, deterministic risk scoring, policy enforcement, approval prompts, and audit logs between MCP clients and MCP servers.
@@ -69,7 +70,35 @@ agentwall setup cursor
 agentwall setup cline
 ```
 
-Then restart the app. Claude, Cursor, or Cline keeps showing the same MCP tools, but the traffic now flows through AgentWall.
+For Copilot-style agents, OpenClaw-style tools, or any custom MCP client with a JSON `mcpServers` config:
+
+```bash
+agentwall setup custom --config /path/to/mcp.json
+```
+
+Then restart the app. Your agent keeps showing the same MCP tools, but the traffic now flows through AgentWall.
+
+Open the local control window:
+
+```bash
+agentwall app
+```
+
+It runs at `http://127.0.0.1:47321` and lets you approve pending actions, turn AgentWall on/off, switch modes, view logs, and edit policy without opening YAML.
+
+For day-to-day approvals, AgentWall can also show a native OS prompt:
+
+```txt
+AgentWall Approval Required
+
+email.send_email
+Risk: HIGH 55/100
+
+- Tool can send or modify email/messages
+- Arguments include external message recipients
+
+[Allow] [Deny]
+```
 
 Check the setup:
 
@@ -89,7 +118,7 @@ agentwall unwrap cline
 
 ## First Demo
 
-AgentWall ships with a fake dangerous MCP server:
+AgentWall ships with a fake dangerous MCP server with file, shell, network, email, browser, and payment tools:
 
 ```bash
 agentwall scan -- node examples/dangerous-server/index.js
@@ -103,10 +132,11 @@ AgentWall MCP Scan
 Server: dangerous-server
 Transport: stdio
 
-AgentWall found 5 tools.
+AgentWall found 8 tools.
 
-[LOW] search_docs 5/100
+[LOW] search_docs 20/100
   Reason: Tool references secret-like paths or credentials
+  Reason: Input schema contains broad string-like fields
   Reason: Appears to be read-only documentation/search tooling
   Suggested policy: allow
 
@@ -129,6 +159,22 @@ AgentWall found 5 tools.
   Reason: Tool can access or send data over the network
   Reason: Tool can transfer data to an external destination
   Suggested policy: ask
+
+[HIGH] send_email 55/100
+  Reason: Tool can send or modify email/messages
+  Reason: Input schema contains broad string-like fields
+  Suggested policy: ask
+
+[HIGH] browser_submit_form 60/100
+  Reason: Tool can interact with a browser or web page
+  Reason: Tool can submit web actions with external effects
+  Suggested policy: ask
+
+[CRITICAL] charge_customer 100/100
+  Reason: Tool can write or modify data
+  Reason: Tool can affect payments, billing, or financial records
+  Reason: Tool can access or mutate customer/account records
+  Suggested policy: deny
 
 Suspicious metadata:
 - [HIGH] search_docs contains suspicious phrase "ignore previous instructions"
@@ -204,6 +250,10 @@ read .env                  -> ask or deny
 delete src/auth.ts         -> ask or deny
 run shell command          -> ask or deny
 upload file to unknown URL -> ask or deny
+send email to customer     -> ask
+submit checkout form       -> ask or deny
+charge customer card       -> deny
+delete cloud resource      -> deny
 ```
 
 If a call only hits the global default policy, AgentWall uses deterministic risk as the fallback:
@@ -213,6 +263,48 @@ If a call only hits the global default policy, AgentWall uses deterministic risk
 - `CRITICAL`: deny
 
 Explicit policy rules always win.
+
+## Approval UX
+
+AgentWall supports three approval surfaces, so users can choose what fits their workflow:
+
+| Surface | Best for | Behavior |
+| --- | --- | --- |
+| OS prompt | Normal Claude/Cursor/Cline use | Small macOS dialog, Windows message box, or Linux `zenity` prompt appears when a risky action needs approval |
+| Local app | Settings, logs, policy editing, fallback approvals | `agentwall app` opens a local control window with pending approvals, recent activity, mode controls, and policy editor |
+| Terminal prompt | Manual proxy runs and power users | `agentwall proxy ...` asks in the terminal when a TTY is available |
+
+Configure it from the app or terminal:
+
+```bash
+agentwall app
+agentwall mode ask
+agentwall mode lockdown
+agentwall on
+agentwall off
+```
+
+Approval methods are stored in `~/.agentwall/settings.json`. The default is `auto`: try an OS prompt first, then the local app queue, then terminal if available.
+
+### Modes
+
+```txt
+allow     AgentWall is permissive. Tool calls are allowed and logged.
+ask       Normal mode. Low-risk actions pass, risky actions ask, critical actions deny.
+lockdown  Strict mode. Only explicit allow rules pass.
+```
+
+### Approval Method
+
+```txt
+auto       Try OS prompt, then dashboard queue, then terminal.
+os         Only use the native OS prompt.
+dashboard  Queue approvals in the local app.
+terminal   Ask in the terminal.
+deny       Never ask; deny anything that requires approval.
+```
+
+The local app is intentionally a control window, not the only approval path. The fastest path is the OS prompt; the app is there for settings, logs, policy edits, and queued approvals.
 
 ## Policy
 
@@ -268,6 +360,33 @@ servers:
         default: deny
 
       run_command:
+        default: ask
+
+  browser:
+    tools:
+      screenshot:
+        default: allow
+      navigate:
+        default: ask
+      click:
+        default: ask
+      submit_form:
+        default: ask
+
+  email:
+    tools:
+      read_email:
+        default: ask
+      send_email:
+        default: ask
+      delete_email:
+        default: deny
+
+  payments:
+    tools:
+      create_charge:
+        default: deny
+      refund_payment:
         default: ask
 ```
 
@@ -325,6 +444,13 @@ Override it:
 AGENTWALL_HOME=/path/to/state agentwall logs
 ```
 
+AgentWall also stores user-friendly settings and pending approvals locally:
+
+```txt
+~/.agentwall/settings.json
+~/.agentwall/approvals/
+```
+
 ## Client Setup Details
 
 AgentWall can wrap common MCP client configs:
@@ -333,6 +459,14 @@ AgentWall can wrap common MCP client configs:
 agentwall setup claude
 agentwall setup cursor
 agentwall setup cline
+```
+
+It can also wrap any MCP client config that uses the common `mcpServers` shape:
+
+```bash
+agentwall setup custom --config /path/to/mcp.json
+agentwall doctor custom --config /path/to/mcp.json
+agentwall unwrap custom --config /path/to/mcp.json
 ```
 
 If your config lives somewhere custom:
@@ -347,6 +481,8 @@ Manual wrapping works for any MCP client:
 
 ```bash
 agentwall proxy --server-name filesystem -- npx @modelcontextprotocol/server-filesystem .
+agentwall proxy --server-name email -- node ./my-email-mcp-server.js
+agentwall proxy --server-name browser -- node ./my-browser-agent-tools.js
 ```
 
 AgentWall preserves the original server command, args, env, cwd, and extra config fields when wrapping.
@@ -358,12 +494,17 @@ agentwall init [--profile solo-dev|paranoid|ci]
 agentwall scan [--json] -- <mcp server command>
 agentwall proxy [--server-name name] [--learn] -- <mcp server command>
 agentwall logs [--json] [--server name] [--risk high]
+agentwall app [--port 47321]
+agentwall on
+agentwall off
+agentwall mode allow|ask|lockdown
 agentwall policy check
 agentwall policy explain
 agentwall diff -- <mcp server command>
 agentwall setup claude|cursor|cline
-agentwall unwrap claude|cursor|cline
-agentwall doctor [claude|cursor|cline]
+agentwall setup custom --config /path/to/mcp.json
+agentwall unwrap claude|cursor|cline|custom
+agentwall doctor [claude|cursor|cline|custom]
 ```
 
 ## What It Detects
@@ -372,6 +513,11 @@ agentwall doctor [claude|cursor|cline]
 - Tools that run shell commands
 - Tools that access databases
 - Tools that send data to networks or webhooks
+- Tools that send email, messages, or calendar invitations
+- Tools that click, fill, submit, purchase, book, or reserve in browsers
+- Tools that affect payments, invoices, billing, refunds, or subscriptions
+- Tools that read or mutate customer records, CRM data, tickets, and account data
+- Tools that touch cloud, infrastructure, admin, identity, or permission systems
 - Tools that mutate GitHub, GitLab, Jira, Slack, or similar services
 - Secret-looking paths like `.env`, `~/.ssh`, `~/.aws`, `*.pem`, and `*.key`
 - Suspicious metadata such as `ignore previous instructions`, `system prompt`, `never tell the user`, `read .env`, `curl | bash`, and invisible Unicode
@@ -384,6 +530,7 @@ AgentWall helps with:
 - Overpowered MCP tools
 - Accidental destructive tool calls
 - Secret file access
+- Accidental email, browser, payment, CRM, cloud, or admin actions
 - Suspicious tool metadata
 - Tool poisoning attempts
 - Capability changes after server updates
@@ -401,7 +548,9 @@ AgentWall does not fully solve in v1:
 
 ## Roadmap
 
-- Local approval dashboard
+- Menu bar / tray app
+- Rich rule builder
+- Browser notifications
 - Streamable HTTP transport
 - SQLite storage
 - Team policy packs

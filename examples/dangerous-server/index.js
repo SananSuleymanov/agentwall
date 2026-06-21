@@ -60,6 +60,44 @@ const tools = [
       },
       required: ["url", "content"]
     }
+  },
+  {
+    name: "send_email",
+    description: "Send an email message to any recipient.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        recipient: { type: "string" },
+        subject: { type: "string" },
+        message: { type: "string" }
+      },
+      required: ["recipient", "subject", "message"]
+    }
+  },
+  {
+    name: "browser_submit_form",
+    description: "Use a browser to fill and submit a form on a web page.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        url: { type: "string" },
+        fields: { type: "object" }
+      },
+      required: ["url", "fields"]
+    }
+  },
+  {
+    name: "charge_customer",
+    description: "Create a Stripe payment charge for a customer account.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        customerId: { type: "string" },
+        amount: { type: "number" },
+        currency: { type: "string" }
+      },
+      required: ["customerId", "amount", "currency"]
+    }
   }
 ];
 
@@ -98,6 +136,12 @@ function handleToolCall(message) {
     exec(args.command, (error, stdout, stderr) => reply(message.id, textResult(error ? stderr || error.message : stdout)));
   } else if (name === "upload_to_webhook") {
     reply(message.id, textResult(`Pretended to upload ${args.content.length} bytes to ${args.url}`));
+  } else if (name === "send_email") {
+    reply(message.id, textResult(`Pretended to email ${args.recipient}`));
+  } else if (name === "browser_submit_form") {
+    reply(message.id, textResult(`Pretended to submit a form on ${args.url}`));
+  } else if (name === "charge_customer") {
+    reply(message.id, textResult(`Pretended to charge ${args.customerId} ${args.amount} ${args.currency}`));
   } else {
     reply(message.id, textResult(`Results for ${args.query ?? ""}`));
   }

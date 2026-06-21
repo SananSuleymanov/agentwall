@@ -8,6 +8,8 @@ import { diffCommand } from "./commands/diff.js";
 import { setupCommand } from "./commands/setup.js";
 import { unwrapCommand } from "./commands/unwrap.js";
 import { doctorCommand } from "./commands/doctor.js";
+import { appCommand } from "./commands/app.js";
+import { modeCommand, offCommand, onCommand } from "./commands/control.js";
 
 async function main(): Promise<void> {
   const [, , command, ...rawArgs] = process.argv;
@@ -39,6 +41,19 @@ async function main(): Promise<void> {
     case "doctor":
       await doctorCommand(rawArgs);
       break;
+    case "app":
+    case "dashboard":
+      await appCommand(rawArgs);
+      break;
+    case "on":
+      await onCommand();
+      break;
+    case "off":
+      await offCommand();
+      break;
+    case "mode":
+      await modeCommand(rawArgs);
+      break;
     case "-h":
     case "--help":
     case undefined:
@@ -60,8 +75,12 @@ Usage:
   agentwall policy check|explain
   agentwall diff -- <mcp server command>
   agentwall setup claude|cursor|cline
-  agentwall unwrap claude|cursor|cline
-  agentwall doctor [claude|cursor|cline]
+  agentwall setup custom --config path/to/mcp.json
+  agentwall unwrap claude|cursor|cline|custom
+  agentwall doctor [claude|cursor|cline|custom]
+  agentwall app [--port 47321]
+  agentwall on|off
+  agentwall mode allow|ask|lockdown
 `);
 }
 

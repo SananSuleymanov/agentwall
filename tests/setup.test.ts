@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAgentWallWrapped, unwrapServer, wrapServer } from "../src/setup/claude-config.js";
+import { isAgentWallWrapped, unwrapServer, wrapServer } from "../src/setup/client-config.js";
 
 describe("Claude config wrapping", () => {
   it("wraps and unwraps MCP server commands", () => {

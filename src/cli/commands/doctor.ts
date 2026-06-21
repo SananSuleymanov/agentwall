@@ -2,29 +2,29 @@ import { access } from "node:fs/promises";
 import { constants, existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { EVENTS_LOG } from "../../utils/paths.js";
-import { claudeConfigPath, isAgentWallWrapped, loadClaudeConfig, pathExists } from "../../setup/claude-config.js";
+import { clientDisplayName, findExistingConfigPath, isAgentWallWrapped, loadClientConfig, SupportedClient, supportedClients } from "../../setup/client-config.js";
 
 export async function doctorCommand(args: string[]): Promise<void> {
-  const target = args[0] ?? "claude";
-  if (target !== "claude") throw new Error("Usage: agentwall doctor [claude]");
+  const target = (args[0] ?? "claude") as SupportedClient;
+  if (!supportedClients().includes(target)) throw new Error("Usage: agentwall doctor [claude|cursor|cline]");
 
   console.log("AgentWall Doctor\n");
-  await checkClaudeConfig();
+  await checkClientConfig(target);
   checkPolicy();
   checkPath();
   await checkLogs();
 }
 
-async function checkClaudeConfig(): Promise<void> {
-  const configPath = claudeConfigPath();
-  if (!(await pathExists(configPath))) {
-    console.log(`[fail] Claude config not found: ${configPath}`);
+async function checkClientConfig(client: SupportedClient): Promise<void> {
+  const configPath = await findExistingConfigPath(client);
+  if (!configPath) {
+    console.log(`[fail] ${clientDisplayName(client)} config not found`);
     return;
   }
-  const config = await loadClaudeConfig(configPath);
+  const config = await loadClientConfig(configPath);
   const servers = Object.entries(config.mcpServers ?? {});
   const wrapped = servers.filter(([, server]) => isAgentWallWrapped(server));
-  console.log(`[ok] Claude config found: ${configPath}`);
+  console.log(`[ok] ${clientDisplayName(client)} config found: ${configPath}`);
   console.log(`${wrapped.length === servers.length && servers.length > 0 ? "[ok]" : "[warn]"} ${wrapped.length}/${servers.length} MCP servers wrapped`);
 }
 

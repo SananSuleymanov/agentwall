@@ -59,9 +59,9 @@ Usage:
   agentwall logs [--json] [--server name] [--risk high]
   agentwall policy check|explain
   agentwall diff -- <mcp server command>
-  agentwall setup claude
-  agentwall unwrap claude
-  agentwall doctor
+  agentwall setup claude|cursor|cline
+  agentwall unwrap claude|cursor|cline
+  agentwall doctor [claude|cursor|cline]
 `);
 }
 

@@ -31,6 +31,13 @@ agentwall doctor
 
 Restart Claude Desktop. Keep using Claude normally; AgentWall now sits between Claude and each wrapped MCP server.
 
+Cursor and Cline use the same command shape:
+
+```bash
+agentwall setup cursor
+agentwall setup cline
+```
+
 For local development:
 
 ```bash
@@ -235,7 +242,32 @@ Undo setup with:
 agentwall unwrap claude
 ```
 
-Cursor and Cline use the same idea: point the MCP server command at `agentwall proxy --server-name <name> -- <real server command>`.
+## Cursor And Cline
+
+AgentWall uses the same wrapping strategy for Cursor and Cline:
+
+```bash
+agentwall setup cursor
+agentwall setup cline
+agentwall doctor cursor
+agentwall doctor cline
+```
+
+Undo with:
+
+```bash
+agentwall unwrap cursor
+agentwall unwrap cline
+```
+
+If your config lives somewhere custom, pass it with an environment variable:
+
+```bash
+CURSOR_CONFIG_PATH=/path/to/mcp.json agentwall setup cursor
+CLINE_CONFIG_PATH=/path/to/cline_mcp_settings.json agentwall setup cline
+```
+
+Manual wrapping is also supported in any MCP client: point the MCP server command at `agentwall proxy --server-name <name> -- <real server command>`.
 
 ## Seamless Daily Use
 
@@ -297,9 +329,9 @@ agentwall logs
 agentwall policy check
 agentwall policy explain
 agentwall diff -- npx some-mcp-server
-agentwall setup claude
-agentwall unwrap claude
-agentwall doctor
+agentwall setup claude|cursor|cline
+agentwall unwrap claude|cursor|cline
+agentwall doctor [claude|cursor|cline]
 ```
 
 ## Architecture

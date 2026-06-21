@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/agentwall-logo.svg" alt="AgentWall MCP logo" width="180" />
+  <img src="assets/agentwall_brick.png" alt="AgentWall MCP logo" width="180" />
 </p>
 
 <h1 align="center">AgentWall MCP</h1>

@@ -17,6 +17,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/cli/index.ts",
+    "prepare": "npm run build",
     "test": "vitest run",
     "scan:demo": "tsx src/cli/index.ts scan -- node examples/dangerous-server/index.js",
     "proxy:demo": "tsx src/cli/index.ts proxy -- node examples/dangerous-server/index.js"

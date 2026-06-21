@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/agentwall-mcp"><img alt="npm version" src="https://img.shields.io/npm/v/agentwall-mcp.svg" /></a>
+  <a href="https://github.com/SananSuleymanov/agentwall"><img alt="GitHub" src="https://img.shields.io/badge/install-GitHub-black" /></a>
   <img alt="tests" src="https://img.shields.io/badge/tests-vitest-brightgreen" />
   <img alt="MCP" src="https://img.shields.io/badge/MCP-stdio-blue" />
   <img alt="local first" src="https://img.shields.io/badge/local--first-yes-success" />
@@ -47,6 +47,20 @@ MCP servers can expose powerful capabilities: local files, terminals, browsers, 
 AgentWall MCP reduces risk by adding visibility, deterministic risk scoring, policy enforcement, approval prompts, and audit logs between MCP clients and MCP servers.
 
 ## Install
+
+Install from GitHub:
+
+```bash
+npm install -g github:SananSuleymanov/agentwall
+```
+
+Then verify:
+
+```bash
+agentwall --help
+```
+
+Npm package publishing is planned. After the package is published, this will work too:
 
 ```bash
 npm install -g agentwall-mcp

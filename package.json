@@ -1,0 +1,41 @@
+{
+  "name": "agentwall-mcp",
+  "version": "0.1.0",
+  "description": "Local security gateway for MCP servers.",
+  "type": "module",
+  "bin": {
+    "agentwall": "./dist/cli/index.js",
+    "agentwall-mcp": "./dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli/index.ts",
+    "test": "vitest run",
+    "scan:demo": "tsx src/cli/index.ts scan -- node examples/dangerous-server/index.js",
+    "proxy:demo": "tsx src/cli/index.ts proxy -- node examples/dangerous-server/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "security",
+    "agent",
+    "proxy",
+    "scanner",
+    "audit"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "tsx": "^4.16.0",
+    "typescript": "^5.5.0",
+    "vitest": "^1.6.0"
+  }
+}

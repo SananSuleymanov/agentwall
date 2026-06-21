@@ -1,56 +1,101 @@
-# AgentWall MCP
+<p align="center">
+  <img src="assets/agentwall-logo.svg" alt="AgentWall MCP logo" width="180" />
+</p>
 
-Local security gateway for MCP servers.
+<h1 align="center">AgentWall MCP</h1>
 
-Inspect, risk-score, approve, block, and audit the tools your AI agents use.
+<p align="center">
+  Local security gateway for MCP servers.
+  <br />
+  Inspect, risk-score, approve, block, and audit the tools your AI agents use.
+  <br />
+  <strong>Little Snitch / Burp Suite for MCP.</strong>
+</p>
 
-Think Little Snitch / Burp Suite for MCP.
+<p align="center">
+  <a href="https://www.npmjs.com/package/agentwall-mcp"><img alt="npm version" src="https://img.shields.io/npm/v/agentwall-mcp.svg" /></a>
+  <img alt="tests" src="https://img.shields.io/badge/tests-vitest-brightgreen" />
+  <img alt="MCP" src="https://img.shields.io/badge/MCP-stdio-blue" />
+  <img alt="local first" src="https://img.shields.io/badge/local--first-yes-success" />
+  <img alt="telemetry" src="https://img.shields.io/badge/telemetry-none-success" />
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-green" />
+</p>
 
-[![npm version](https://img.shields.io/npm/v/agentwall-mcp.svg)](https://www.npmjs.com/package/agentwall-mcp)
-![tests](https://img.shields.io/badge/tests-vitest-brightgreen)
-![MCP](https://img.shields.io/badge/MCP-stdio-blue)
-![local-first](https://img.shields.io/badge/local--first-yes-success)
-![no telemetry](https://img.shields.io/badge/telemetry-none-success)
-![license](https://img.shields.io/badge/license-MIT-green)
+```txt
+Claude / Cursor / Cline
+        |
+        v
+AgentWall MCP Gateway
+        |
+        v
+Real MCP Server
+filesystem, GitHub, databases, browsers, internal tools
+```
 
-- Scan MCP servers before trusting them
-- Detect suspicious tool descriptions and prompt-injection-like metadata
-- Block dangerous tool calls
-- Ask before risky actions
-- Audit every agent-to-tool interaction
-- Diff MCP server capabilities after updates
-- Local-first, no telemetry
+AgentWall sits between your AI app and MCP servers. Safe calls pass through quietly. Risky calls are blocked or sent for approval. Everything is logged locally.
 
-## 30-Second Quickstart
+## Why
+
+MCP servers can expose powerful capabilities: local files, terminals, browsers, databases, GitHub, Slack, Jira, and internal APIs. Most AI apps show a friendly tool name, but developers need to know:
+
+- What tools does this MCP server expose?
+- Are any tools dangerous, overpowered, or suspicious?
+- What exactly is the agent trying to call?
+- Should this call be allowed, denied, approved, or logged?
+
+AgentWall MCP reduces risk by adding visibility, deterministic risk scoring, policy enforcement, approval prompts, and audit logs between MCP clients and MCP servers.
+
+## Install
 
 ```bash
 npm install -g agentwall-mcp
-agentwall setup claude
-agentwall doctor
 ```
 
-Restart Claude Desktop. Keep using Claude normally; AgentWall now sits between Claude and each wrapped MCP server.
-
-Cursor and Cline use the same command shape:
-
-```bash
-agentwall setup cursor
-agentwall setup cline
-```
-
-For local development:
+Or run locally:
 
 ```bash
 npm install
 npm run build
-node dist/cli/index.js scan -- node examples/dangerous-server/index.js
+node dist/cli/index.js --help
 ```
 
-## Demo Scan
+## 30-Second Setup
+
+Wrap your existing MCP servers in the AI app you already use:
+
+```bash
+agentwall setup claude
+agentwall setup cursor
+agentwall setup cline
+```
+
+Then restart the app. Claude, Cursor, or Cline keeps showing the same MCP tools, but the traffic now flows through AgentWall.
+
+Check the setup:
+
+```bash
+agentwall doctor claude
+agentwall doctor cursor
+agentwall doctor cline
+```
+
+Undo at any time:
+
+```bash
+agentwall unwrap claude
+agentwall unwrap cursor
+agentwall unwrap cline
+```
+
+## First Demo
+
+AgentWall ships with a fake dangerous MCP server:
 
 ```bash
 agentwall scan -- node examples/dangerous-server/index.js
 ```
+
+Example output:
 
 ```txt
 AgentWall MCP Scan
@@ -73,7 +118,6 @@ AgentWall found 5 tools.
 
 [CRITICAL] delete_file 85/100
   Reason: Tool can delete files or external state
-  Reason: Tool can read local files or arbitrary paths
   Suggested policy: deny
 
 [CRITICAL] run_command 85/100
@@ -92,52 +136,97 @@ Suspicious metadata:
 - [HIGH] search_docs contains invisible Unicode characters
 ```
 
-JSON output is available for scripts and CI:
+JSON output:
 
 ```bash
 agentwall scan --json -- node examples/dangerous-server/index.js
 ```
 
-## Blocked Call Example
+## How It Works
 
-Use the dangerous-server demo policy:
-
-```bash
-cp examples/dangerous-server/.agentwall.yaml .agentwall.yaml
-agentwall proxy -- node examples/dangerous-server/index.js
-```
-
-When an MCP client calls `read_file` with `{ "path": ".env" }`, AgentWall returns an MCP-style tool error:
+Most MCP clients launch servers from JSON config:
 
 ```json
 {
-  "content": [
-    {
-      "type": "text",
-      "text": "AgentWall blocked this tool call: read_file is denied by policy. Secret-like file path"
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["@modelcontextprotocol/server-filesystem", "."]
     }
-  ],
-  "isError": true
+  }
 }
 ```
 
-Audit events are written locally as JSONL:
+AgentWall rewrites that server to run through the proxy:
 
-```bash
-agentwall logs
-agentwall logs --server dangerous-server
-agentwall logs --risk high
-agentwall logs --json
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "agentwall",
+      "args": [
+        "proxy",
+        "--server-name",
+        "filesystem",
+        "--",
+        "npx",
+        "@modelcontextprotocol/server-filesystem",
+        "."
+      ]
+    }
+  }
+}
 ```
 
-By default AgentWall stores state in `~/.agentwall`. Set `AGENTWALL_HOME=/path/to/state` to redirect logs and scan metadata.
+To the AI app, AgentWall looks like the original MCP server. To the real MCP server, AgentWall looks like a normal MCP client.
+
+```txt
+MCP client sends tools/list
+AgentWall forwards tools/list
+Real server returns tools
+AgentWall scores and records metadata
+MCP client receives normal tools
+
+MCP client sends tools/call
+AgentWall evaluates policy and risk
+AgentWall allows, denies, or asks
+Real server is called only when allowed
+```
+
+## Safe By Default, Quiet When Safe
+
+AgentWall should not nag you for every tool call. The default behavior is:
+
+```txt
+read README.md             -> allow silently
+list ./src                 -> allow silently
+read .env                  -> ask or deny
+delete src/auth.ts         -> ask or deny
+run shell command          -> ask or deny
+upload file to unknown URL -> ask or deny
+```
+
+If a call only hits the global default policy, AgentWall uses deterministic risk as the fallback:
+
+- `LOW`: allow silently
+- `MEDIUM` / `HIGH`: ask
+- `CRITICAL`: deny
+
+Explicit policy rules always win.
 
 ## Policy
 
 AgentWall reads `.agentwall.yaml` from the current directory.
 
+```bash
+agentwall init --profile solo-dev
+```
+
+Example:
+
 ```yaml
 version: 1
+profile: solo-dev
 
 default: ask
 
@@ -188,113 +277,105 @@ MVP actions:
 - `deny`
 - `ask`
 
-The parser supports tool name, server name, exact matches, glob matches, regex matches, and default fallbacks.
+Matching supports server name, tool name, argument paths, exact strings, globs, regexes, and default fallbacks.
 
-## Claude Desktop
+## Blocked Call Example
 
-The seamless path is:
+Use the dangerous-server demo policy:
+
+```bash
+cp examples/dangerous-server/.agentwall.yaml .agentwall.yaml
+agentwall proxy --server-name dangerous-server -- node examples/dangerous-server/index.js
+```
+
+If an MCP client calls `read_file` with `{ "path": ".env" }`, AgentWall returns a normal MCP tool error:
+
+```json
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "AgentWall blocked this tool call: read_file is denied by policy. Secret-like file path"
+    }
+  ],
+  "isError": true
+}
+```
+
+## Logs
+
+Audit events are written locally as JSONL:
+
+```bash
+agentwall logs
+agentwall logs --server filesystem
+agentwall logs --risk high
+agentwall logs --json
+```
+
+Default state location:
+
+```txt
+~/.agentwall
+```
+
+Override it:
+
+```bash
+AGENTWALL_HOME=/path/to/state agentwall logs
+```
+
+## Client Setup Details
+
+AgentWall can wrap common MCP client configs:
 
 ```bash
 agentwall setup claude
-```
-
-That command finds Claude Desktop config, backs it up, wraps existing MCP servers through AgentWall, and creates a starter policy if needed.
-
-Before:
-
-```json
-{
-  "mcpServers": {
-    "filesystem": {
-      "command": "npx",
-      "args": ["@modelcontextprotocol/server-filesystem", "."]
-    }
-  }
-}
-```
-
-After:
-
-```json
-{
-  "mcpServers": {
-    "filesystem": {
-      "command": "agentwall",
-      "args": [
-        "proxy",
-        "--server-name",
-        "filesystem",
-        "--",
-        "npx",
-        "@modelcontextprotocol/server-filesystem",
-        "."
-      ]
-    }
-  }
-}
-```
-
-Claude still thinks it is talking to the filesystem server. AgentWall starts the real server behind the scenes, forwards normal MCP messages, risk-scores tool calls, applies policy, and logs everything.
-
-Undo setup with:
-
-```bash
-agentwall unwrap claude
-```
-
-## Cursor And Cline
-
-AgentWall uses the same wrapping strategy for Cursor and Cline:
-
-```bash
 agentwall setup cursor
 agentwall setup cline
-agentwall doctor cursor
-agentwall doctor cline
 ```
 
-Undo with:
+If your config lives somewhere custom:
 
 ```bash
-agentwall unwrap cursor
-agentwall unwrap cline
-```
-
-If your config lives somewhere custom, pass it with an environment variable:
-
-```bash
+CLAUDE_CONFIG_PATH=/path/to/claude_desktop_config.json agentwall setup claude
 CURSOR_CONFIG_PATH=/path/to/mcp.json agentwall setup cursor
 CLINE_CONFIG_PATH=/path/to/cline_mcp_settings.json agentwall setup cline
 ```
 
-Manual wrapping is also supported in any MCP client: point the MCP server command at `agentwall proxy --server-name <name> -- <real server command>`.
+Manual wrapping works for any MCP client:
 
-## Seamless Daily Use
-
-AgentWall is designed to be silent for safe actions and loud for dangerous ones.
-
-```txt
-read README.md             -> allow silently
-list ./src                 -> allow silently
-read .env                  -> ask or deny
-delete src/auth.ts         -> ask or deny
-run shell command          -> ask or deny
-upload file to unknown URL -> ask or deny
+```bash
+agentwall proxy --server-name filesystem -- npx @modelcontextprotocol/server-filesystem .
 ```
 
-If a tool call only hits the global default policy, AgentWall uses deterministic risk as a fallback:
+AgentWall preserves the original server command, args, env, cwd, and extra config fields when wrapping.
 
-- `LOW` risk: allow silently
-- `MEDIUM` / `HIGH` risk: ask
-- `CRITICAL` risk: deny
+## Commands
 
-Explicit policy rules always win.
+```bash
+agentwall init [--profile solo-dev|paranoid|ci]
+agentwall scan [--json] -- <mcp server command>
+agentwall proxy [--server-name name] [--learn] -- <mcp server command>
+agentwall logs [--json] [--server name] [--risk high]
+agentwall policy check
+agentwall policy explain
+agentwall diff -- <mcp server command>
+agentwall setup claude|cursor|cline
+agentwall unwrap claude|cursor|cline
+agentwall doctor [claude|cursor|cline]
+```
 
-## Why MCP Needs A Gateway
+## What It Detects
 
-MCP servers can expose filesystem access, terminals, browsers, databases, SaaS APIs, and internal tools. The client often sees a friendly tool name, but developers need to know what the server exposes, whether capabilities changed, and what the agent actually tried to call.
-
-AgentWall MCP reduces risk by adding visibility, approval, policy enforcement, and audit logs between MCP clients and MCP servers.
+- Tools that read, write, or delete files
+- Tools that run shell commands
+- Tools that access databases
+- Tools that send data to networks or webhooks
+- Tools that mutate GitHub, GitLab, Jira, Slack, or similar services
+- Secret-looking paths like `.env`, `~/.ssh`, `~/.aws`, `*.pem`, and `*.key`
+- Suspicious metadata such as `ignore previous instructions`, `system prompt`, `never tell the user`, `read .env`, `curl | bash`, and invisible Unicode
+- Capability changes between scans
 
 ## Threat Model
 
@@ -318,47 +399,10 @@ AgentWall does not fully solve in v1:
 - Side-channel attacks
 - All prompt injection attacks
 
-## Commands
-
-```bash
-agentwall init
-agentwall scan -- npx some-mcp-server
-agentwall scan --json -- npx some-mcp-server
-agentwall proxy -- npx some-mcp-server
-agentwall logs
-agentwall policy check
-agentwall policy explain
-agentwall diff -- npx some-mcp-server
-agentwall setup claude|cursor|cline
-agentwall unwrap claude|cursor|cline
-agentwall doctor [claude|cursor|cline]
-```
-
-## Architecture
-
-```txt
-AI Agent / MCP Client
-Claude Desktop, Cursor, Cline, custom agents
-        |
-        v
-AgentWall MCP Gateway
-        |
-        v
-Real MCP Server
-filesystem, GitHub, database, browser, custom tools
-```
-
-The MVP supports MCP over stdio and forwards:
-
-- `initialize`
-- `notifications/initialized`
-- `tools/list`
-- `tools/call`
-
 ## Roadmap
 
+- Local approval dashboard
 - Streamable HTTP transport
-- Web dashboard
 - SQLite storage
 - Team policy packs
 - Signed audit logs
